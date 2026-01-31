@@ -1,0 +1,14 @@
+# Agora Digitală - Requirements
+# Python 3.8+ required
+
+# Core dependencies
+torch>=2.0.0
+transformers>=4.40.0
+pyyaml>=6.0
+
+# Optional but recommended for performance
+accelerate>=0.20.0
+bitsandbytes>=0.41.0
+
+# For development/analysis
+jupyter>=1.0.0

@@ -1,0 +1,58 @@
+#!/bin/bash
+#SBATCH -p dgxh100
+#SBATCH --gres=gpu:3
+#SBATCH --mem=128G
+#SBATCH --time=12:00:00
+#SBATCH -J agora_multi
+#SBATCH -o logs/agora_multi_%j.out
+#SBATCH -e logs/agora_multi_%j.err
+
+# Create logs directory if it doesn't exist
+mkdir -p logs
+mkdir -p conversations
+
+eval "$(conda shell.bash hook)"
+# Activate your environment
+conda activate myenv
+
+# Go to working directory
+cd ~/llm-agora || exit 1
+
+# Define topics
+declare -a topics=(
+    "Develop a comprehensive ethical framework for the development and deployment of Artificial General Intelligence (AGI)."
+    "Design a multi-pronged global strategy to effectively mitigate and adapt to the impacts of climate change by 2050."
+    "Explore the potential long-term societal consequences (positive and negative) of widespread human-computer integration (e.g., brain-computer interfaces)."
+    "Outline a plan for humanity's first sustainable, self-sufficient off-world colony, considering technical, social, and ethical challenges."
+)
+
+# Number of turns per discussion
+TURNS=150
+
+# Agent configuration file
+AGENT_CONFIG="agents.yaml"
+
+# Model name
+MODEL_NAME="google/gemma-3-12b-it" # Or specify another model if needed
+
+# Loop through topics and run the script for each
+for i in "${!topics[@]}"; do
+    topic="${topics[$i]}"
+    echo "-----------------------------------------------------"
+    echo "Starting run $((i+1))/${#topics[@]}: Topic - $topic"
+    echo "-----------------------------------------------------"
+
+    # Run the python script for the current topic
+    python ~/llm-agora/agora.py \
+      --topic "$topic" \
+      --turns $TURNS \
+      --agent-config $AGENT_CONFIG \
+      --model $MODEL_NAME
+
+    # Optional: Add a small delay between runs if needed
+    sleep 5
+done
+
+echo "-----------------------------------------------------"
+echo "All Agora runs completed."
+echo "-----------------------------------------------------"

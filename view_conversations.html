@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversation Viewer</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            line-height: 1.6;
+            margin: 20px;
+            background-color: #f4f4f4;
+        }
+        .conversation {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .conversation h2 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            font-size: 1.5em;
+        }
+        .message {
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #fdfdfd;
+        }
+        .message-header {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        .message-content {
+            white-space: pre-wrap; /* Preserve whitespace and newlines */
+            margin-bottom: 10px;
+        }
+        .prompt {
+            background-color: #eef;
+            border: 1px dashed #ccd;
+            padding: 8px;
+            margin-top: 10px;
+            font-size: 0.9em;
+            white-space: pre-wrap;
+            display: none; /* Hidden by default */
+            max-height: 300px; /* Limit height */
+            overflow-y: auto; /* Add scroll if needed */
+        }
+        .toggle-prompt {
+            cursor: pointer;
+            color: blue;
+            text-decoration: underline;
+            font-size: 0.8em;
+            margin-top: 5px;
+            display: inline-block;
+        }
+         #fileInput {
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #conversationsDisplay {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>LLM Agora Conversation Viewer</h1>
+
+    <p>Select one or more conversation JSON files (e.g., from the 'conversations' folder):</p>
+    <input type="file" id="fileInput" multiple accept=".json">
+
+    <div id="conversationsDisplay">
+        <!-- Conversations will be loaded here -->
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const conversationsDisplay = document.getElementById('conversationsDisplay');
+
+        fileInput.addEventListener('change', handleFiles);
+
+        function handleFiles(event) {
+            conversationsDisplay.innerHTML = ''; // Clear previous display
+            const files = event.target.files;
+            if (!files.length) {
+                conversationsDisplay.innerHTML = '<p>No files selected.</p>';
+                return;
+            }
+
+            // Sort files by name (approximates chronological order if using run_id naming)
+            const sortedFiles = Array.from(files).sort((a, b) => a.name.localeCompare(b.name));
+
+            sortedFiles.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const conversationData = JSON.parse(e.target.result);
+                        // Pass the whole array and filename
+                        displayConversation(conversationData, file.name);
+                    } catch (error) {
+                        console.error(`Error parsing file ${file.name}:`, error);
+                        const errorDiv = document.createElement('div');
+                        errorDiv.className = 'conversation';
+                        errorDiv.innerHTML = `<h2>Error loading ${file.name}</h2><p>Could not parse JSON file. Check console for details.</p>`;
+                        conversationsDisplay.appendChild(errorDiv);
+                    }
+                };
+                reader.onerror = function() {
+                    console.error(`Error reading file ${file.name}:`, reader.error);
+                     const errorDiv = document.createElement('div');
+                     errorDiv.className = 'conversation';
+                     errorDiv.innerHTML = `<h2>Error loading ${file.name}</h2><p>Could not read file. Check console for details.</p>`;
+                     conversationsDisplay.appendChild(errorDiv);
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // Function now accepts the entire conversation array
+        function displayConversation(conversation, filename) {
+            // Check if conversation is an array and has elements
+            if (!Array.isArray(conversation) || conversation.length === 0) {
+                console.warn(`Skipping empty or invalid conversation data from ${filename}`);
+                return;
+            }
+
+            const conversationDiv = document.createElement('div');
+            conversationDiv.className = 'conversation';
+
+            // Extract topic and run_id from the first message
+            const firstMessage = conversation[0];
+            const topic = firstMessage.topic || 'Unknown Topic';
+            // Use run_id from data, fallback to filename
+            const runId = firstMessage.run_id || filename.replace('.json', '');
+
+            const title = document.createElement('h2');
+            title.textContent = `Conversation: ${topic} (ID: ${runId})`;
+            conversationDiv.appendChild(title);
+
+            // Iterate through each message object in the array
+            conversation.forEach((msg, index) => {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = 'message';
+
+                const header = document.createElement('div');
+                header.className = 'message-header';
+                // Use data from the message object 'msg'
+                header.textContent = `Turn ${msg.current_turn || index + 1}/${msg.max_turns || '?'}: ${msg.agent_name} (${msg.agent_role})`;
+                messageDiv.appendChild(header);
+
+                const content = document.createElement('div');
+                content.className = 'message-content';
+                content.textContent = msg.message; // Use message content from 'msg'
+                messageDiv.appendChild(content);
+
+                // Check if the prompt exists in the message object
+                if (msg.prompt) {
+                    // Create unique ID for prompt element using runId and index
+                    const promptId = `prompt-${runId}-${index}`;
+
+                    const toggleLink = document.createElement('span');
+                    toggleLink.className = 'toggle-prompt';
+                    toggleLink.textContent = 'Show Prompt';
+                    toggleLink.onclick = () => {
+                        const promptElement = document.getElementById(promptId);
+                        // Check current display style to toggle
+                        const isHidden = promptElement.style.display === 'none';
+                        promptElement.style.display = isHidden ? 'block' : 'none';
+                        toggleLink.textContent = isHidden ? 'Hide Prompt' : 'Show Prompt';
+                    };
+                    messageDiv.appendChild(toggleLink);
+
+                    const promptDiv = document.createElement('div');
+                    promptDiv.className = 'prompt';
+                    promptDiv.id = promptId; // Assign the unique ID
+                    promptDiv.textContent = msg.prompt; // Use prompt content from 'msg'
+                    messageDiv.appendChild(promptDiv);
+                }
+
+                conversationDiv.appendChild(messageDiv);
+            });
+
+            conversationsDisplay.appendChild(conversationDiv);
+        }
+    </script>
+
+</body>
+</html>
